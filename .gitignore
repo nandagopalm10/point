@@ -1,1 +1,36 @@
-DL_module/weights/**/last.pth
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+*.egg-info/
+
+# Node / Next.js
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+*.tsbuildinfo
+
+# .NET / Revit add-in build output
+revit-addin/**/bin/
+revit-addin/**/obj/
+
+# Datasets (hundreds of GB - never commit)
+data/
+
+# Extra fine-tuned weights (~180 MB each, kept local; configs are tracked)
+models/ptv3/road_site/*.pth
+models/ptv3/site_finetuned/*.pth
+models/ptv3/site_reference/*.pth
+models/ptv3/site_reference_v2/*.pth
+
+# Logs, env, OS/editor junk
+*.log
+log.txt
+.env
+.env.*
+.DS_Store
+.vscode/
+.idea/
+models/ptv3/**/*.pth

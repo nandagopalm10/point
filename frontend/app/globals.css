@@ -1,0 +1,15 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { color-scheme: dark; }
+body { @apply bg-ink-950 text-ink-200 antialiased; font-family: Inter, "Segoe UI", system-ui, sans-serif; }
+.card { @apply rounded-xl border border-ink-700 bg-ink-900 p-5; }
+.btn { @apply inline-flex items-center gap-2 rounded-lg bg-accent-500 px-3.5 py-2 text-sm font-semibold text-white hover:bg-accent-400 disabled:cursor-not-allowed disabled:opacity-40; }
+.btn-ghost { @apply inline-flex items-center gap-2 rounded-lg border border-ink-600 px-3 py-1.5 text-sm hover:bg-ink-800 disabled:opacity-40; }
+.input { @apply w-full rounded-lg border border-ink-600 bg-ink-800 px-3 py-2 text-sm outline-none focus:border-accent-500; }
+.label { @apply mb-1 block text-xs font-semibold uppercase tracking-wide text-ink-400; }
+.pill { @apply inline-block rounded-full px-2 py-0.5 text-xs font-semibold; }
+table.data { @apply w-full text-left text-sm; }
+table.data th { @apply border-b border-ink-700 pb-2 text-xs uppercase tracking-wide text-ink-400; }
+table.data td { @apply border-b border-ink-800 py-2; }

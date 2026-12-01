@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RevitAddIns>
+  <AddIn Type="Application">
+    <Name>Scan2BIM</Name>
+    <Assembly>Scan2BIM.Revit.dll</Assembly>
+    <AddInId>6E0F1A52-5B7C-4C67-9C1D-3C0B7D2B1A11</AddInId>
+    <FullClassName>Scan2BIM.Revit.App</FullClassName>
+    <VendorId>SCAN2BIM</VendorId>
+    <VendorDescription>Scan2BIM point cloud reconstruction</VendorDescription>
+  </AddIn>
+</RevitAddIns>

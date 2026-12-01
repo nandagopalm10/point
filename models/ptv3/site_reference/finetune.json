@@ -1,0 +1,64 @@
+{
+ "base": "s3dis",
+ "classes": [
+  "wall",
+  "roof",
+  "window",
+  "door",
+  "column",
+  "beam",
+  "floor",
+  "ceiling",
+  "stair",
+  "pipe",
+  "chimney",
+  "clutter"
+ ],
+ "metrics": {
+  "holdout_buildings": [
+   "B008",
+   "B011",
+   "B013",
+   "B015"
+  ],
+  "overall_accuracy": 0.7876,
+  "mIoU": 0.3737,
+  "IoU": {
+   "wall": 0.836,
+   "roof": 0.418,
+   "window": 0.537,
+   "door": 0.384,
+   "column": 0.202,
+   "beam": 0.461,
+   "floor": 0.642,
+   "ceiling": 0.486,
+   "stair": 0.0,
+   "pipe": 0.0,
+   "chimney": null,
+   "clutter": 0.145
+  },
+  "points": 10450139
+ },
+ "holdout": [
+  "B008",
+  "B011",
+  "B013",
+  "B015"
+ ],
+ "train": [
+  "B002",
+  "B004",
+  "B005",
+  "B007",
+  "B010",
+  "B012",
+  "B014",
+  "B016",
+  "B017",
+  "B018"
+ ],
+ "iters": 2500,
+ "steps_done": 2500,
+ "oom_skipped": 0,
+ "train_seconds": 1204.5
+}

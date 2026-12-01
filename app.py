@@ -1,3 +1,4 @@
+import json
 import logging
 import os
 import shutil
@@ -21,7 +22,7 @@ PROJECT_DIR = Path(__file__).resolve().parent
 RESULTS_DIR = Path(tempfile.gettempdir()) / "cloud2bim-web-results"
 MAX_UPLOAD_SIZE = 10_000_000_000
 MULTIPART_OVERHEAD_BYTES = 1024 * 1024
-JOB_TIMEOUT_SECONDS = 30 * 60
+JOB_TIMEOUT_SECONDS = 12 * 60 * 60
 PROCESSING_LOCK = threading.Lock()
 
 app = Flask(__name__)
@@ -81,44 +82,44 @@ def convert_las_to_xyz(scan_path, xyz_path):
 
 
 def run_conversion(scan_path, job_dir, output_path):
-    xyz_path = job_dir / "scan.xyz"
-    config_path = job_dir / "config.yaml"
-    log_path = job_dir / "pipeline.log"
+    """Convert one E57/LAS/LAZ upload with the out-of-core scan2bim pipeline.
 
-    (job_dir / "images" / "pdf" / "space").mkdir(parents=True)
-    (job_dir / "images" / "wall_outputs_images").mkdir(parents=True)
-    if scan_path.suffix.lower() == ".e57":
-        convert_scan_to_xyz(scan_path, xyz_path)
-    elif scan_path.suffix.lower() == ".las":
-        convert_las_to_xyz(scan_path, xyz_path)
-    else:
-        raise ValueError("Only .e57 and .las point-cloud files are supported.")
-    config = yaml.safe_load((PROJECT_DIR / "config.yaml").read_text(encoding="utf-8"))
-    config["e57_input"] = False
-    config["xyz_files"] = [str(xyz_path)]
-    config["output_ifc"] = str(output_path)
-    config_path.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
+    The previous implementation loaded the whole cloud into memory and wrote an ASCII
+    XYZ copy, which fails on multi-GB scans; the streaming pipeline never holds the
+    full cloud in RAM.  The legacy interior-candidate report is derived from the
+    reconstructed model so the existing UI keeps working.
+    """
+    from scan2bim.pipeline import Job
 
-    environment = os.environ.copy()
-    environment["MPLBACKEND"] = "Agg"
-    environment["CLOUD2BIM_HEADLESS"] = "1"
-    with log_path.open("w", encoding="utf-8") as log_file:
-        result = subprocess.run(
-            [sys.executable, str(PROJECT_DIR / "cloud2entities.py"), str(config_path)],
-            cwd=job_dir,
-            env=environment,
-            stdout=log_file,
-            stderr=subprocess.STDOUT,
-            timeout=JOB_TIMEOUT_SECONDS,
-            check=False,
-        )
-
-    if result.returncode != 0:
-        details = log_path.read_text(encoding="utf-8", errors="replace")[-5000:]
-        app.logger.error("Cloud2BIM conversion failed:\n%s", details)
-        raise RuntimeError("The point cloud could not be converted. Check the server console for details.")
-    if not output_path.is_file() or output_path.stat().st_size == 0:
+    if scan_path.suffix.lower() not in {".e57", ".las", ".laz"}:
+        raise ValueError("Only .e57, .las and .laz point-cloud files are supported.")
+    config = yaml.safe_load((PROJECT_DIR / "config.yaml").read_text(encoding="utf-8")) or {}
+    job = Job(job_dir / "scan2bim", [str(scan_path)], {
+        "project_name": config.get("ifc_project_name", "Scan to BIM project"),
+        "building_name": config.get("ifc_building_name", "Building"),
+        "author": f"{config.get('ifc_author_name', '')} {config.get('ifc_author_surname', '')}".strip() or "scan2bim",
+        "organization": config.get("ifc_author_organization", ""),
+    })
+    state = job.run()
+    if state["status"] != "completed":
+        raise RuntimeError(f"The point cloud could not be converted: {state.get('error', state['status'])}")
+    produced = job.dir / "model.ifc"
+    if not produced.is_file() or produced.stat().st_size == 0:
         raise RuntimeError("The conversion finished without creating an IFC file.")
+    shutil.copyfile(produced, output_path)
+    model = json.loads((job.dir / "model.json").read_text(encoding="utf-8"))
+    objects = [e for e in model["elements"] if e["category"] in ("unclassified", "furniture", "equipment")]
+    report = {
+        "stage": "interior_object_candidate_detection",
+        "candidate_count": len(objects),
+        "furnishing_candidate_count": sum(1 for e in objects if e["category"] == "furniture"
+                                          or (e.get("properties") or {}).get("subtype") == "furnishing_candidate"),
+        "candidates": [{"candidate_id": e["id"], "semantic_label": e["category"], "geometry": e["geometry"],
+                        "confidence": e["confidence"], "status": e["status"]} for e in objects],
+    }
+    (job_dir / "interior_analysis").mkdir(parents=True, exist_ok=True)
+    (job_dir / "interior_analysis" / "interior_candidates.json").write_text(json.dumps(report, indent=2),
+                                                                           encoding="utf-8")
 
 
 @app.get("/")
@@ -138,8 +139,8 @@ def convert():
             flash("Choose an E57 or LAS point-cloud file to upload.", "error")
             return render_template("index.html"), 400
         file_extension = Path(uploaded_file.filename).suffix.lower()
-        if file_extension not in {".e57", ".las"}:
-            flash("Only .e57 and .las point-cloud files are supported.", "error")
+        if file_extension not in {".e57", ".las", ".laz"}:
+            flash("Only .e57, .las and .laz point-cloud files are supported.", "error")
             return render_template("index.html"), 400
 
         result_id = uuid.uuid4().hex

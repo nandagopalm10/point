@@ -1,0 +1,42 @@
+# Full stack: PostgreSQL + Redis + API + GPU Celery worker + web UI.
+# Data (uploads, octree stores, job outputs) lives on the shared "scan2bim-data" volume
+# so the API and any number of workers see the same disk-backed intermediates.
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment: { POSTGRES_USER: scan2bim, POSTGRES_PASSWORD: scan2bim, POSTGRES_DB: scan2bim }
+    volumes: [ "pgdata:/var/lib/postgresql/data" ]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U scan2bim"], interval: 5s, retries: 10 }
+  redis:
+    image: redis:7-alpine
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s, retries: 10 }
+  api:
+    build: .
+    environment: &env
+      SCAN2BIM_DATA_DIR: /data
+      SCAN2BIM_MODELS_DIR: /models
+      SCAN2BIM_DATABASE_URL: postgresql+psycopg://scan2bim:scan2bim@postgres:5432/scan2bim
+      SCAN2BIM_REDIS_URL: redis://redis:6379/0
+      SCAN2BIM_USE_CELERY: "1"
+      SCAN2BIM_API_TOKEN: ${SCAN2BIM_API_TOKEN:-}
+    volumes: [ "scan2bim-data:/data", "./models:/models:ro" ]
+    ports: [ "8800:8800" ]
+    depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_healthy } }
+  worker:
+    build: .
+    command: celery -A scan2bim.api.worker worker -Q scan2bim --concurrency 1 --loglevel INFO
+    environment: *env
+    volumes: [ "scan2bim-data:/data", "./models:/models:ro" ]
+    depends_on: { redis: { condition: service_healthy } }
+    deploy:
+      resources:
+        reservations:
+          devices: [ { driver: nvidia, count: 1, capabilities: [gpu] } ]
+  web:
+    build: ./frontend
+    environment: { SCAN2BIM_API_INTERNAL: "http://api:8800" }
+    ports: [ "3000:3000" ]
+    depends_on: [ api ]
+volumes:
+  pgdata: {}
+  scan2bim-data: {}
